@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- BriefFlow "B" mark, scaled into the adaptive-icon safe zone (center 72dp) -->
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.667"
+        android:scaleY="0.667">
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M40,28 L40,80 C40,88 46,94 54,94 C62,94 68,88 68,80 C68,72 62,66 54,66 C46,66 40,72 40,80 M40,44 C48,44 54,50 54,58 C54,66 48,72 40,72" />
+        <path
+            android:fillColor="#7FD1B9"
+            android:pathData="M74,34 h14 v8 h-14 z M74,46 h10 v8 h-10 z M74,58 h14 v8 h-14 z" />
+    </group>
+</vector>

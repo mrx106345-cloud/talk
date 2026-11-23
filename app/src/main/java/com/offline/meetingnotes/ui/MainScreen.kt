@@ -187,7 +187,10 @@ fun MainScreen(
 
         if (showHistory) {
             ModalBottomSheet(
-                onDismissRequest = { showHistory = false },
+                onDismissRequest = {
+                    showHistory = false
+                    onSearchChange("")
+                },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
                 SessionSheet(

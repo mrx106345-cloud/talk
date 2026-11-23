@@ -74,7 +74,9 @@ fun SessionDetailScreen(
     DisposableEffect(Unit) {
         onDispose { player?.release() }
     }
-    val audioPath = detail.session.audioPath
+    // The WAV may have been deleted ("Free up storage" or retention) while the session
+    // row still references it — only offer playback when the file actually exists.
+    val audioPath = detail.session.audioPath?.takeIf { java.io.File(it).isFile }
     fun togglePlayback() {
         val path = audioPath ?: return
         val p = player

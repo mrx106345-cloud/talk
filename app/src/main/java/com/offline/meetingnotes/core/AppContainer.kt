@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Manual dependency container — no DI framework needed for an app this size. */
@@ -27,6 +28,17 @@ class AppContainer(context: Context) {
     val exporter: TranscriptExporter by lazy { TranscriptExporter(appContext) }
     val recording: RecordingController by lazy {
         RecordingController(appContext, database, modelStore)
+    }
+
+    /** Deletes one session's WAV. Returns true when a file was removed. */
+    suspend fun deleteSessionAudio(audioPath: String?): Boolean = withContext(Dispatchers.IO) {
+        audioPath?.let { File(it).takeIf { f -> f.isFile }?.delete() } == true
+    }
+
+    /** Deletes every session WAV, keeping transcripts. Returns the number of files removed. */
+    suspend fun deleteAllSessionAudio(): Int = withContext(Dispatchers.IO) {
+        val dir = File(appContext.filesDir, "sessions")
+        dir.listFiles { f -> f.isFile && f.extension == "wav" }?.count { it.delete() } ?: 0
     }
 
     private fun pruneSessionAudio(context: Context) {

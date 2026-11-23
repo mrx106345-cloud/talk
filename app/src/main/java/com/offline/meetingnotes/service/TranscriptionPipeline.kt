@@ -6,6 +6,8 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import com.offline.meetingnotes.data.audio.Pcm
 import com.offline.meetingnotes.data.audio.WavWriter
+import com.offline.meetingnotes.data.speaker.SpeakerEmbedding
+import com.offline.meetingnotes.data.speaker.SpeakerTagger
 import com.offline.meetingnotes.data.stt.ModelStore
 import com.offline.meetingnotes.data.stt.ShrutiTranscriber
 import com.offline.meetingnotes.data.stt.SileroVadSegmenter
@@ -56,33 +58,53 @@ class TranscriptionPipeline(
             try {
                 val asr = ShrutiTranscriber.create(models)
                 try {
-                    val frames = Channel<FloatArray>(capacity = 128)
-                    val pending = Channel<PendingUtterance>(capacity = 16)
+                    val embedder = SpeakerEmbedding.create(models.speakerEmbedding)
+                    val tagger = SpeakerTagger()
+                    try {
+                        val frames = Channel<FloatArray>(capacity = 128)
+                        val pending = Channel<PendingUtterance>(capacity = 16)
 
-                    coroutineScope {
-                        val reader = launch(Dispatchers.IO) { readLoop(frames, wav) }
-                        val vadWorker = launch(Dispatchers.Default) { vadLoop(frames, vad, pending) }
-                        val inference = launch(Dispatchers.Default) {
-                            for (item in pending) {
-                                if (!isActive) break
-                                val text = asr.transcribe(item.samples)
-                                if (text.isNotBlank()) {
-                                    val startMs = Pcm.samplesToMs(item.startSample)
-                                    onUtterance(
-                                        Utterance(
-                                            speakerId = 0,
-                                            startMs = startMs,
-                                            endMs = startMs + Pcm.samplesToMs(item.samples.size.toLong()),
-                                            text = text,
-                                            embedding = null,
-                                        ),
-                                    )
+                        coroutineScope {
+                            val reader = launch(Dispatchers.IO) { readLoop(frames, wav) }
+                            val vadWorker = launch(Dispatchers.Default) { vadLoop(frames, vad, pending) }
+                            val inference = launch(Dispatchers.Default) {
+                                var lastSpeakerId = 0
+                                for (item in pending) {
+                                    if (!isActive) break
+                                    val text = asr.transcribe(item.samples)
+                                    // Embedding runs on the same worker as ASR: parallel
+                                    // calls would just contend for the same cores.
+                                    val embedding = embedder.embed(item.samples)
+                                    val speakerId = if (embedding != null) {
+                                        // assign() enrols/updates centroids even when the
+                                        // text is blank, so short clips still teach the
+                                        // live clustering.
+                                        tagger.assign(embedding).also { lastSpeakerId = it }
+                                    } else {
+                                        // Too short to embed (<0.5 s): inherit the
+                                        // previous speaker rather than resetting.
+                                        lastSpeakerId
+                                    }
+                                    if (text.isNotBlank()) {
+                                        val startMs = Pcm.samplesToMs(item.startSample)
+                                        onUtterance(
+                                            Utterance(
+                                                speakerId = speakerId,
+                                                startMs = startMs,
+                                                endMs = startMs + Pcm.samplesToMs(item.samples.size.toLong()),
+                                                text = text,
+                                                embedding = embedding,
+                                            ),
+                                        )
+                                    }
                                 }
                             }
+                            reader.join()
+                            vadWorker.join()
+                            inference.join()
                         }
-                        reader.join()
-                        vadWorker.join()
-                        inference.join()
+                    } finally {
+                        embedder.close()
                     }
                 } finally {
                     asr.close()

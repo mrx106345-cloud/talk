@@ -9,7 +9,8 @@ import java.io.File
  * Locates the bundled models. Models ship as assets (noCompress) and are copied once into
  * app-private storage, because the native layer needs real file paths it can mmap.
  *
- * One language pack: Shruti Odia (Odia, English and the two mixed), 51.4 MB.
+ * Two models: the Shruti Odia pack (Odia, English and the two mixed, 51.4 MB) and the
+ * NeMo TitaNet-small speaker embedding model (40.2 MB) used for diarization.
  *
  * Copies go to a `.part` file and are renamed into place, so an interrupted copy can never
  * leave a truncated model behind. The `.ready` marker records each file's expected size;
@@ -24,6 +25,7 @@ class ModelStore(private val context: Context) {
         val cachedDecoder: String,
         val tokens: String,
         val vad: String,
+        val speakerEmbedding: String,
     )
 
     private data class Spec(val asset: String, val dest: String)
@@ -35,6 +37,7 @@ class ModelStore(private val context: Context) {
         Spec("models/shruti-odia/cached_decode.onnx", "shruti-cached-decode.onnx"),
         Spec("models/shruti-odia/tokens.txt", "shruti-tokens.txt"),
         Spec("models/silero_vad.onnx", "silero_vad.onnx"),
+        Spec("models/nemo_en_titanet_small.onnx", "speaker-embedding.onnx"),
     )
 
     private val modelsDir: File get() = File(context.filesDir, "models").apply { mkdirs() }
@@ -58,6 +61,7 @@ class ModelStore(private val context: Context) {
             cachedDecoder = File(modelsDir, "shruti-cached-decode.onnx").absolutePath,
             tokens = File(modelsDir, "shruti-tokens.txt").absolutePath,
             vad = File(modelsDir, "silero_vad.onnx").absolutePath,
+            speakerEmbedding = File(modelsDir, "speaker-embedding.onnx").absolutePath,
         )
     }
 

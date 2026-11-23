@@ -8,7 +8,9 @@ Markdown transcript. No `INTERNET` permission is declared, so nothing can leave 
   (prebuilt JNI, no NDK build). One pack covers Odia, English and the two mixed: Odia words come
   out in Odia script, English words in Latin script.
 - **Silero VAD** for utterance segmentation
-- `minSdk 26`, `targetSdk 36`, **arm64-v8a** release APK, **82.3 MB**
+- **NeMo TitaNet-small** (40.2 MB) speaker embeddings + centroid clustering for live "Person N"
+  labels, plus a whole-session re-cluster pass at stop; speakers are renameable per session
+- `minSdk 26`, `targetSdk 36`, **arm64-v8a** release APK, ~122 MB
 
 ## Build
 
@@ -27,7 +29,7 @@ There is no NDK/CMake step. Native code arrives as the vendored `app/libs/sherpa
 ## Install
 
 ```bash
-adb install -r dist/MeetingNotes-1.1-odia-arm64.apk
+adb install -r dist/MeetingNotes-1.2-odia-arm64.apk
 ```
 
 Or copy the APK to the phone, allow "install unknown apps" for the file manager, and open it.
@@ -41,7 +43,8 @@ AudioRecord (16 kHz mono PCM16, VOICE_RECOGNITION)
               speech onset ─► accumulate, 0.5 s min silence closes, 20 s hard cap
               └─ Channel<PendingUtterance>(16)
                     └─ single inference worker
-                          └─ Shruti Odia (Moonshine) → Odia/English mixed text
+                          ├─ Shruti Odia (Moonshine) → Odia/English mixed text
+                          └─ TitaNet-small embedding → SpeakerTagger (Person N)
                                 └─ ordered DB writer → Room → StateFlow → Compose
 ```
 
@@ -70,22 +73,24 @@ Full evidence, commands and the exact gap: `docs/VERIFICATION.md`. Reproduce the
 
 ## Deliverable
 
-`dist/MeetingNotes-1.1-odia-arm64.apk`, SHA-256
-`ba79d29dff163d3a0b35bac351d7be6d5764be762b7a4ea5628975908115120d` (also in `dist/SHA256SUMS.txt`),
-signed with the local `release.keystore` (`CN=Meeting Notes`). Regenerate with
-`./gradlew :app:assembleRelease`.
+`dist/MeetingNotes-1.2-odia-arm64.apk` (127.5 MB, versionCode 3), SHA-256
+`715df21334204b7398a8483a7674a0b7b37820b71a5f50da0bcf60b8418eeebc` (also in
+`dist/SHA256SUMS.txt`), signed with the local `release.keystore` (`CN=Meeting Notes`).
+Regenerate with `./gradlew :app:assembleRelease`.
 
-`dist/MeetingNotes-1.0-arm64.apk` (168 MB) is the earlier English-only Whisper build; it is kept
-only for comparison.
+`dist/MeetingNotes-1.1-odia-arm64.apk` (82 MB) is the previous build without speaker
+diarization; `dist/MeetingNotes-1.0-arm64.apk` (168 MB) is the original English-only
+Whisper build. Both are kept only for comparison.
 
 ## Known limitations
 
 - **The transcript is not translated.** Odia speech is written in Odia script, English speech in
   Latin script, mixed exactly as spoken. Turning that into English prose needs a translation model
   (≥ 75 MB quantised, ~258 MB for IndicTrans2) which does not fit alongside the pack under 120 MB.
-- **No speaker diarization.** The 40.2 MB TitaNet embedding model would push the APK to ~122 MB, so
-  it is not bundled: every segment carries the single label `Person 1`, which can still be renamed.
-  The diarization code (`data/speaker/`) is intact — re-adding the model re-enables it.
+- **Speaker labels are auto-detected, not verified.** TitaNet-small + centroid clustering
+  handles typical meetings, but overlapping speech is not separated and accuracy degrades
+  past ~4–6 speakers. Labels are per-session and renameable; the whole-session re-cluster
+  at stop fixes most early mistakes.
 - **No punctuation or capitalisation** in the model's output; lines are as the decoder emits them.
 - The Odia sherpa-onnx build is a *marked exception* in the vendor's own report: versus their
   reference engine it scores +1.82 WER (Odia script) and +2.37 (romanised) on DiarBench.

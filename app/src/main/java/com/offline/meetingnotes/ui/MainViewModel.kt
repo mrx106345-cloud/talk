@@ -85,6 +85,47 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun renameSession(title: String) {
+        val id = openSessionId.value ?: return
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            container.database.sessions().rename(id, trimmed)
+        }
+    }
+
+    fun deleteSession() {
+        val id = openSessionId.value ?: return
+        viewModelScope.launch {
+            runCatching {
+                val audioPath = container.database.sessions().get(id)?.audioPath
+                container.database.segments().deleteForSession(id)
+                container.database.speakers().clear(id)
+                container.database.sessions().delete(id)
+                container.deleteSessionAudio(audioPath)
+            }.onSuccess {
+                openSessionId.value = null
+                _messages.emit("Meeting deleted")
+            }.onFailure { error ->
+                _messages.emit("Delete failed: ${error.message}")
+            }
+        }
+    }
+
+    fun deleteAllSessionAudio() {
+        viewModelScope.launch {
+            val removed = container.deleteAllSessionAudio()
+            _messages.emit("Deleted $removed audio file(s); transcripts kept")
+        }
+    }
+
+    /** Markdown text of the open session for clipboard copy; null when nothing is open. */
+    fun transcriptText(): String? {
+        val detail = openSession.value ?: return null
+        val labels = detail.speakers.associate { it.speakerId to it.label }
+        return container.exporter.render(detail.session, detail.segments, labels)
+    }
+
     fun export() {
         val detail = openSession.value ?: return
         viewModelScope.launch {

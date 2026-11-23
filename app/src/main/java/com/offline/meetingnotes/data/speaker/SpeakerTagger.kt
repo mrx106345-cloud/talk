@@ -1,13 +1,12 @@
 package com.offline.meetingnotes.data.speaker
 
 /**
- * Online speaker attribution (diarization currently disabled to stay under the 120 MB APK limit).
- * When called with an empty embedding the method returns speaker 0 ("Person 1") and does not
- * enrol new speakers. The full‑feature version would compare embeddings against running centroids
- * and was calibrated for the TitaNet‑small model, but that model was removed because its 40 MB
- * would push the APK above the 120 MB ceiling.
+ * Online speaker attribution: compares each utterance embedding (NeMo TitaNet-small,
+ * L2-normalised) against running centroids and returns a speaker id. Centroids — not
+ * single vectors — absorb voice variation; the threshold was calibrated for TitaNet-small.
  *
- * The post‑session refinement pass (§ SessionRefiner) can re‑enable speaker clustering later if needed.
+ * The post-session [SessionRefiner] pass re-clusters all embeddings at once and corrects
+ * early mistakes the live pass had to make instantly.
  */
 class SpeakerTagger(
     private val threshold: Float = DEFAULT_THRESHOLD,

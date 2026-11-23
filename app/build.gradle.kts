@@ -21,8 +21,8 @@ android {
         applicationId = "com.offline.meetingnotes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1-odia"
+        versionCode = 3
+        versionName = "1.2-odia"
         ndk {
             // Release ships arm64 only; debug adds x86_64 so the app can be
             // verified on the local emulator.
@@ -124,4 +124,6 @@ dependencies {
     ksp("androidx.room:room-compiler:2.7.2")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+
+    testImplementation("junit:junit:4.13.2")
 }

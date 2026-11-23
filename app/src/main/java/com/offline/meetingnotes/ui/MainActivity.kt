@@ -65,6 +65,7 @@ private fun AppRoot(container: AppContainer) {
                     onStart = { viewModel.start(context) },
                     onStop = { viewModel.stop(context) },
                     onOpenSession = viewModel::open,
+                    onDeleteAllAudio = viewModel::deleteAllSessionAudio,
                     onDismissError = viewModel::dismissError,
                 )
             } else {
@@ -72,6 +73,9 @@ private fun AppRoot(container: AppContainer) {
                     detail = open,
                     onBack = viewModel::close,
                     onRename = viewModel::renameSpeaker,
+                    onRenameSession = viewModel::renameSession,
+                    onDelete = viewModel::deleteSession,
+                    onCopy = viewModel::transcriptText,
                     onExport = viewModel::export,
                 )
             }

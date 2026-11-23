@@ -7,9 +7,7 @@ import java.io.Closeable
 import kotlin.math.sqrt
 
 /**
- * L2-normalised speaker embeddings (model not bundled in this build – diarization disabled).
- * The `create` method kept for potential future enable; it expects a TitaNet‑small ONNX model
- * at the given path, which is not included in the current APK.
+ * L2-normalised speaker embeddings from the bundled NeMo TitaNet-small ONNX model.
  *
  * Note: the extractor config is constructed positionally because sherpa-onnx exposes no setters
  * for its `model` property.

@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.offline.meetingnotes.domain.model.TranscriptSegment
@@ -35,6 +37,9 @@ fun SessionDetailScreen(
     detail: SessionDetail,
     onBack: () -> Unit,
     onRename: (Int, String) -> Unit,
+    onRenameSession: (String) -> Unit,
+    onDelete: () -> Unit,
+    onCopy: () -> String?,
     onExport: () -> Unit,
 ) {
     val labels = detail.speakers.associate { it.speakerId to it.label }
@@ -51,6 +56,10 @@ fun SessionDetailScreen(
 
     var renaming by remember { mutableStateOf<Int?>(null) }
     var draft by remember { mutableStateOf("") }
+    var renamingTitle by remember { mutableStateOf(false) }
+    var titleDraft by remember { mutableStateOf("") }
+    var confirmingDelete by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
 
     val duration = (detail.session.endedAt ?: detail.session.startedAt) - detail.session.startedAt
 
@@ -71,6 +80,19 @@ fun SessionDetailScreen(
                 )
             }
             TextButton(onClick = onExport) { Text("Save note") }
+        }
+
+        Row {
+            TextButton(onClick = {
+                onCopy()?.let { clipboard.setText(AnnotatedString(it)) }
+            }) { Text("Copy") }
+            TextButton(onClick = {
+                titleDraft = detail.session.title
+                renamingTitle = true
+            }) { Text("Rename") }
+            TextButton(onClick = { confirmingDelete = true }) {
+                Text("Delete", color = MaterialTheme.colorScheme.error)
+            }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -131,6 +153,52 @@ fun SessionDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { renaming = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (renamingTitle) {
+        AlertDialog(
+            onDismissRequest = { renamingTitle = false },
+            title = { Text("Rename meeting") },
+            text = {
+                OutlinedTextField(
+                    value = titleDraft,
+                    onValueChange = { titleDraft = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRenameSession(titleDraft)
+                    renamingTitle = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingTitle = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (confirmingDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmingDelete = false },
+            title = { Text("Delete this meeting?") },
+            text = {
+                Text(
+                    "The transcript, speaker labels and audio file will be permanently deleted.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingDelete = false
+                    onDelete()
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDelete = false }) { Text("Cancel") }
             },
         )
     }

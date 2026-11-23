@@ -30,6 +30,12 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun get(id: String): SessionEntity?
 
+    @Query("UPDATE sessions SET title = :title WHERE id = :id")
+    suspend fun rename(id: String, title: String)
+
+    @Query("DELETE FROM sessions WHERE id = :id")
+    suspend fun delete(id: String)
+
     @Query(
         """
         SELECT s.id AS id, s.startedAt AS startedAt, s.endedAt AS endedAt, s.title AS title,
@@ -55,6 +61,9 @@ interface SegmentDao {
 
     @Query("UPDATE segments SET speakerId = :speakerId WHERE id = :id")
     suspend fun setSpeaker(id: Long, speakerId: Int)
+
+    @Query("DELETE FROM segments WHERE sessionId = :sessionId")
+    suspend fun deleteForSession(sessionId: String)
 
     @Query("SELECT COUNT(*) FROM segments WHERE sessionId = :sessionId")
     suspend fun count(sessionId: String): Int

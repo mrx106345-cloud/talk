@@ -9,9 +9,7 @@ import java.util.PriorityQueue
  * utterance embedding at once and re-clusters them, so early mistakes get fixed.
  * Agglomerative merging on centroid similarity, with a forced cap on the speaker count.
  *
- * In the current build speaker embeddings are not computed (diarization disabled for size),
- * so callers pass a list of nulls and every label comes back -1. The code is kept here so
- * the feature can be re-enabled later by adding the TitaNet model back into the APK.
+ * Runs at session stop over every utterance embedding collected during recording.
  *
  * Returns one label per input element, numbered by first appearance so "Person 1" is whoever
  * spoke first in the meeting. Elements with a null/empty embedding get -1 and keep whatever

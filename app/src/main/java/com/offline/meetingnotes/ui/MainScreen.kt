@@ -70,6 +70,7 @@ fun MainScreen(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpenSession: (String) -> Unit,
+    onDeleteAllAudio: () -> Unit,
     onDismissError: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -189,6 +190,10 @@ fun MainScreen(
                     onOpen = { id ->
                         showHistory = false
                         onOpenSession(id)
+                    },
+                    onDeleteAllAudio = {
+                        showHistory = false
+                        onDeleteAllAudio()
                     },
                 )
             }
@@ -352,7 +357,11 @@ fun TranscriptRow(segment: TranscriptSegment, onSpeakerClick: (() -> Unit)? = nu
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SessionSheet(sessions: List<SessionSummaryRow>, onOpen: (String) -> Unit) {
+private fun SessionSheet(
+    sessions: List<SessionSummaryRow>,
+    onOpen: (String) -> Unit,
+    onDeleteAllAudio: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
         Text("Past meetings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
@@ -378,6 +387,15 @@ private fun SessionSheet(sessions: List<SessionSummaryRow>, onOpen: (String) -> 
                     }
                     HorizontalDivider()
                 }
+            }
+        }
+        if (sessions.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onDeleteAllAudio) {
+                Text(
+                    "Free up storage — delete all audio files",
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }

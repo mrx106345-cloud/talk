@@ -29,7 +29,7 @@ class TranscriptExporter(private val context: Context) {
         segments: List<SegmentEntity>,
         speakerLabels: Map<Int, String>,
     ): String = withContext(Dispatchers.IO) {
-        val markdown = buildTranscript(session, segments, speakerLabels)
+        val markdown = render(session, segments, speakerLabels)
         val fileName = fileNameFor(session)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -39,7 +39,8 @@ class TranscriptExporter(private val context: Context) {
         }
     }
 
-    private fun buildTranscript(
+    /** Renders the session as Markdown; also used for clipboard copy. */
+    fun render(
         session: SessionEntity,
         segments: List<SegmentEntity>,
         speakerLabels: Map<Int, String>,

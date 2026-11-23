@@ -54,6 +54,19 @@ class RecordingController(
     private var sessionId: String? = null
     private var startedAt: Long = 0L
     private var wavFile: File? = null
+    private val paused = AtomicBoolean(false)
+
+    fun pause() {
+        if (_state.value.phase !is RecordingPhase.Recording) return
+        paused.set(true)
+        _state.update { it.copy(paused = true, status = "Paused") }
+    }
+
+    fun resume() {
+        if (!_state.value.paused) return
+        paused.set(false)
+        _state.update { it.copy(paused = false, status = "Listening — on-device") }
+    }
 
     private val embeddings = ArrayList<FloatArray?>()
     private val segmentIds = ArrayList<Long>()
@@ -90,6 +103,7 @@ class RecordingController(
             // loading, finalizeSession must see sessionId == null and do nothing rather
             // than touching the previous session's rows with stale embeddings.
             sessionId = null
+            paused.set(false)
             embeddings.clear()
             segmentIds.clear()
             speakerLabels.clear()
@@ -149,6 +163,7 @@ class RecordingController(
                 models = models,
                 wavFile = file,
                 isInterrupted = { interrupted.get() },
+                isPaused = { paused.get() },
                 onUtterance = { channel.trySend(it) },
                 onLevel = { level -> _state.update { it.copy(level = level) } },
                 onStatus = { message -> _state.update { it.copy(status = message) } },
@@ -292,6 +307,7 @@ class RecordingController(
             current.copy(
                 phase = RecordingPhase.Idle,
                 level = 0f,
+                paused = false,
                 status = if (segments.isEmpty()) "No speech detected" else "Saved",
                 segments = segments.map {
                     TranscriptSegment(

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -58,12 +59,38 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages = _messages.asSharedFlow()
 
+    private val searchQuery = MutableStateFlow("")
+
+    /** Matching session ids for the current query; null means "no filter". */
+    val searchMatches = MutableStateFlow<Set<String>?>(null)
+
+    init {
+        viewModelScope.launch {
+            searchQuery.debounce(200).collect { query ->
+                searchMatches.value = if (query.isBlank()) {
+                    null
+                } else {
+                    container.searchSessionIds(query)
+                }
+            }
+        }
+    }
+
+    fun onSearchChange(query: String) {
+        searchQuery.value = query
+    }
+
     fun start(context: Context) {
         RecordingService.start(context)
     }
 
     fun stop(context: Context) {
         RecordingService.stop(context)
+    }
+
+    fun togglePause() {
+        val recording = container.recording
+        if (recording.state.value.paused) recording.resume() else recording.pause()
     }
 
     fun dismissError() = container.recording.dismissError()
@@ -124,6 +151,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val detail = openSession.value ?: return null
         val labels = detail.speakers.associate { it.speakerId to it.label }
         return container.exporter.render(detail.session, detail.segments, labels)
+    }
+
+    fun updateSegmentText(segmentId: Long, text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            container.database.segments().updateText(segmentId, trimmed)
+        }
     }
 
     fun export() {

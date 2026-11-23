@@ -20,7 +20,11 @@ class AppContainer(context: Context) {
     init {
         // Session WAVs are ~115 MB/hour and kept for re-processing; cap the total so a
         // few long meetings can't fill app storage. Oldest files are dropped first.
-        scope.launch { pruneSessionAudio(appContext) }
+        scope.launch {
+            pruneSessionAudio(appContext)
+            // Retention: drop sessions (and their audio) older than 90 days.
+            runCatching { pruneOldSessions(RETENTION_MS) }
+        }
     }
 
     val database: AppDatabase by lazy { AppDatabase.build(appContext) }
@@ -33,6 +37,26 @@ class AppContainer(context: Context) {
     /** Deletes one session's WAV. Returns true when a file was removed. */
     suspend fun deleteSessionAudio(audioPath: String?): Boolean = withContext(Dispatchers.IO) {
         audioPath?.let { File(it).takeIf { f -> f.isFile }?.delete() } == true
+    }
+
+    /** Session ids whose title or transcript text contains [query] (case-insensitive). */
+    suspend fun searchSessionIds(query: String): Set<String> = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        if (q.isEmpty()) return@withContext emptySet()
+        database.sessions().idsMatchingTitle(q) + database.segments().matchingSessionIds(q)
+    }.toSet()
+
+    /** Deletes sessions (rows + audio) older than [maxAgeMs]. Returns count removed. */
+    suspend fun pruneOldSessions(maxAgeMs: Long): Int = withContext(Dispatchers.IO) {
+        val cutoff = System.currentTimeMillis() - maxAgeMs
+        val old = database.sessions().olderThan(cutoff)
+        old.forEach { session ->
+            database.segments().deleteForSession(session.id)
+            database.speakers().clear(session.id)
+            database.sessions().delete(session.id)
+            session.audioPath?.let { File(it).takeIf { f -> f.isFile }?.delete() }
+        }
+        old.size
     }
 
     /** Deletes every session WAV, keeping transcripts. Returns the number of files removed. */
@@ -61,5 +85,6 @@ class AppContainer(context: Context) {
     private companion object {
         const val MAX_SESSION_AUDIO_BYTES = 1L * 1024 * 1024 * 1024 // 1 GiB
         const val ONE_HOUR_MS = 60L * 60 * 1000
+        const val RETENTION_MS = 90L * 24 * 60 * 60 * 1000 // 90 days
     }
 }

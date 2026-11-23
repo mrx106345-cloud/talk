@@ -36,6 +36,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,6 +73,9 @@ fun MainScreen(
     onOpenSession: (String) -> Unit,
     onDeleteAllAudio: () -> Unit,
     onDismissError: () -> Unit,
+    onTogglePause: () -> Unit = {},
+    searchMatches: Set<String>? = null,
+    onSearchChange: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var showHistory by remember { mutableStateOf(false) }
@@ -137,6 +141,7 @@ fun MainScreen(
             state = state,
             onStart = ::requestStart,
             onStop = onStop,
+            onTogglePause = onTogglePause,
         )
 
         if (permissionDenied) {
@@ -187,6 +192,8 @@ fun MainScreen(
             ) {
                 SessionSheet(
                     sessions = sessions,
+                    matches = searchMatches,
+                    onSearch = onSearchChange,
                     onOpen = { id ->
                         showHistory = false
                         onOpenSession(id)
@@ -260,18 +267,29 @@ private fun LevelMeter(state: RecordingUiState) {
 }
 
 @Composable
-private fun RecordControls(state: RecordingUiState, onStart: () -> Unit, onStop: () -> Unit) {
+private fun RecordControls(
+    state: RecordingUiState,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onTogglePause: () -> Unit,
+) {
     val isRecording = state.isRecording
     val colour = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val label = when {
-        isRecording -> "Stop & save"
+        isRecording -> if (state.paused) "Resume" else "Stop & save"
         state.isBusy -> "Please wait"
         else -> "Start recording"
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Button(
-            onClick = { if (isRecording) onStop() else onStart() },
+            onClick = {
+                when {
+                    isRecording && state.paused -> onTogglePause()
+                    isRecording -> onStop()
+                    else -> onStart()
+                }
+            },
             enabled = !state.isBusy,
             colors = ButtonDefaults.buttonColors(containerColor = colour),
             shape = CircleShape,
@@ -282,6 +300,11 @@ private fun RecordControls(state: RecordingUiState, onStart: () -> Unit, onStop:
                 Modifier.size(if (isRecording) 22.dp else 30.dp)
                     .background(Color.White, if (isRecording) RoundedCornerShape(4.dp) else CircleShape),
             )
+        }
+
+        if (isRecording && !state.paused) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onTogglePause) { Text("Pause") }
         }
 
         Spacer(Modifier.height(6.dp))
@@ -326,7 +349,11 @@ private fun LiveTranscript(segments: List<TranscriptSegment>) {
 }
 
 @Composable
-fun TranscriptRow(segment: TranscriptSegment, onSpeakerClick: (() -> Unit)? = null) {
+fun TranscriptRow(
+    segment: TranscriptSegment,
+    onSpeakerClick: (() -> Unit)? = null,
+    onTextClick: (() -> Unit)? = null,
+) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
@@ -351,7 +378,11 @@ fun TranscriptRow(segment: TranscriptSegment, onSpeakerClick: (() -> Unit)? = nu
             )
         }
         Spacer(Modifier.height(2.dp))
-        Text(segment.text, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            segment.text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = if (onTextClick != null) Modifier.clickable { onTextClick() } else Modifier,
+        )
     }
 }
 
@@ -359,22 +390,38 @@ fun TranscriptRow(segment: TranscriptSegment, onSpeakerClick: (() -> Unit)? = nu
 @Composable
 private fun SessionSheet(
     sessions: List<SessionSummaryRow>,
+    matches: Set<String>?,
+    onSearch: (String) -> Unit,
     onOpen: (String) -> Unit,
     onDeleteAllAudio: () -> Unit,
 ) {
+    var query by remember { mutableStateOf("") }
+    val visible = if (matches == null) sessions else sessions.filter { it.id in matches }
+
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
         Text("Past meetings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = {
+                query = it
+                onSearch(it)
+            },
+            singleLine = true,
+            placeholder = { Text("Search titles and transcripts") },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(12.dp))
-        if (sessions.isEmpty()) {
+        if (visible.isEmpty()) {
             Text(
-                "No saved meetings yet.",
+                if (query.isBlank()) "No saved meetings yet." else "No meetings match.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(24.dp))
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(sessions, key = { it.id }) { session ->
+                items(visible, key = { it.id }) { session ->
                     Column(
                         Modifier.fillMaxWidth().clickable { onOpen(session.id) }.padding(vertical = 10.dp),
                     ) {

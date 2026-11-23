@@ -36,6 +36,12 @@ interface SessionDao {
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("SELECT id FROM sessions WHERE title LIKE '%' || :query || '%'")
+    suspend fun idsMatchingTitle(query: String): List<String>
+
+    @Query("SELECT * FROM sessions WHERE startedAt < :cutoff")
+    suspend fun olderThan(cutoff: Long): List<SessionEntity>
+
     @Query(
         """
         SELECT s.id AS id, s.startedAt AS startedAt, s.endedAt AS endedAt, s.title AS title,
@@ -64,6 +70,12 @@ interface SegmentDao {
 
     @Query("DELETE FROM segments WHERE sessionId = :sessionId")
     suspend fun deleteForSession(sessionId: String)
+
+    @Query("UPDATE segments SET text = :text WHERE id = :id")
+    suspend fun updateText(id: Long, text: String)
+
+    @Query("SELECT DISTINCT sessionId FROM segments WHERE text LIKE '%' || :query || '%'")
+    suspend fun matchingSessionIds(query: String): List<String>
 
     @Query("SELECT COUNT(*) FROM segments WHERE sessionId = :sessionId")
     suspend fun count(sessionId: String): Int

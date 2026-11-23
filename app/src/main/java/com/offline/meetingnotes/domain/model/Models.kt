@@ -25,6 +25,7 @@ data class RecordingUiState(
     val segments: List<TranscriptSegment> = emptyList(),
     val speakers: List<SpeakerOption> = emptyList(),
     val status: String = "Ready",
+    val paused: Boolean = false,
 ) {
     val isBusy: Boolean
         get() = phase is RecordingPhase.Preparing || phase is RecordingPhase.Refining

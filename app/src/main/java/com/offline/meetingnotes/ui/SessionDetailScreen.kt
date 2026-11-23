@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import android.content.Intent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,9 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.media.MediaPlayer
 import com.offline.meetingnotes.domain.model.TranscriptSegment
 import com.offline.meetingnotes.domain.model.formatOffset
 
@@ -40,6 +44,7 @@ fun SessionDetailScreen(
     onRenameSession: (String) -> Unit,
     onDelete: () -> Unit,
     onCopy: () -> String?,
+    onUpdateSegment: (Long, String) -> Unit,
     onExport: () -> Unit,
 ) {
     val labels = detail.speakers.associate { it.speakerId to it.label }
@@ -59,7 +64,38 @@ fun SessionDetailScreen(
     var renamingTitle by remember { mutableStateOf(false) }
     var titleDraft by remember { mutableStateOf("") }
     var confirmingDelete by remember { mutableStateOf(false) }
+    var editingSegment by remember { mutableStateOf<TranscriptSegment?>(null) }
+    var editDraft by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    var playing by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose { player?.release() }
+    }
+    val audioPath = detail.session.audioPath
+    fun togglePlayback() {
+        val path = audioPath ?: return
+        val p = player
+        if (p != null) {
+            if (playing) p.pause() else p.start()
+            playing = !playing
+            return
+        }
+        runCatching {
+            MediaPlayer().apply {
+                setDataSource(path)
+                setOnCompletionListener {
+                    playing = false
+                    release()
+                    player = null
+                }
+                prepare()
+                start()
+            }.also { player = it; playing = true }
+        }
+    }
 
     val duration = (detail.session.endedAt ?: detail.session.startedAt) - detail.session.startedAt
 
@@ -83,6 +119,20 @@ fun SessionDetailScreen(
         }
 
         Row {
+            if (audioPath != null) {
+                TextButton(onClick = ::togglePlayback) {
+                    Text(if (playing) "Pause audio" else "Play audio")
+                }
+            }
+            TextButton(onClick = {
+                onCopy()?.let { text ->
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    context.startActivity(Intent.createChooser(send, "Share transcript"))
+                }
+            }) { Text("Share") }
             TextButton(onClick = {
                 onCopy()?.let { clipboard.setText(AnnotatedString(it)) }
             }) { Text("Copy") }
@@ -117,6 +167,10 @@ fun SessionDetailScreen(
                         onSpeakerClick = {
                             renaming = segment.speakerId
                             draft = segment.speakerLabel
+                        },
+                        onTextClick = {
+                            editingSegment = segment
+                            editDraft = segment.text
                         },
                     )
                 }
@@ -177,6 +231,29 @@ fun SessionDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { renamingTitle = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    editingSegment?.let { segment ->
+        AlertDialog(
+            onDismissRequest = { editingSegment = null },
+            title = { Text("Edit transcript line") },
+            text = {
+                OutlinedTextField(
+                    value = editDraft,
+                    onValueChange = { editDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onUpdateSegment(segment.id, editDraft)
+                    editingSegment = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingSegment = null }) { Text("Cancel") }
             },
         )
     }

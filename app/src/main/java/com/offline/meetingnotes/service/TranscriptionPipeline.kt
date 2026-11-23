@@ -45,6 +45,7 @@ class TranscriptionPipeline(
     private val models: ModelStore.Paths,
     private val wavFile: File,
     private val isInterrupted: () -> Boolean = { false },
+    private val isPaused: () -> Boolean = { false },
     private val onUtterance: (Utterance) -> Unit,
     private val onLevel: (Float) -> Unit,
     private val onStatus: (String) -> Unit,
@@ -137,6 +138,7 @@ class TranscriptionPipeline(
         }
 
         val buffer = ShortArray(Pcm.FRAME_SAMPLES)
+        val silence = ShortArray(Pcm.FRAME_SAMPLES)
         var frameIndex = 0
         var dropsThisWindow = 0
         var wasBehind = false
@@ -146,6 +148,19 @@ class TranscriptionPipeline(
                 val read = record.read(buffer, 0, buffer.size)
                 if (read <= 0) {
                     if (read < 0) break else continue
+                }
+                if (isPaused()) {
+                    // Paused: keep draining the mic (so its buffer never stalls) but feed
+                    // silence to the WAV and VAD. Timestamps and the session timeline stay
+                    // aligned — the pause shows up as a silent gap in the audio.
+                    wav.write(silence, read)
+                    val quiet = Pcm.toFloat(silence, read)
+                    if (!frames.trySend(quiet).isSuccess) {
+                        droppedFrames.incrementAndGet()
+                        dropsThisWindow++
+                    }
+                    onLevel(0f)
+                    continue
                 }
                 wav.write(buffer, read)
                 val floats = Pcm.toFloat(buffer, read)

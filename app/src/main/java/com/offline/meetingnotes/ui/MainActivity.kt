@@ -49,6 +49,7 @@ private fun AppRoot(container: AppContainer) {
     val state by viewModel.recording.collectAsStateWithLifecycle()
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val detail by viewModel.openSession.collectAsStateWithLifecycle()
+    val searchMatches by viewModel.searchMatches.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) {
@@ -67,6 +68,9 @@ private fun AppRoot(container: AppContainer) {
                     onOpenSession = viewModel::open,
                     onDeleteAllAudio = viewModel::deleteAllSessionAudio,
                     onDismissError = viewModel::dismissError,
+                    onTogglePause = viewModel::togglePause,
+                    searchMatches = searchMatches,
+                    onSearchChange = viewModel::onSearchChange,
                 )
             } else {
                 SessionDetailScreen(
@@ -76,6 +80,7 @@ private fun AppRoot(container: AppContainer) {
                     onRenameSession = viewModel::renameSession,
                     onDelete = viewModel::deleteSession,
                     onCopy = viewModel::transcriptText,
+                    onUpdateSegment = viewModel::updateSegmentText,
                     onExport = viewModel::export,
                 )
             }

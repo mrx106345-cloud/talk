@@ -88,14 +88,17 @@ fun SessionDetailScreen(
         runCatching {
             MediaPlayer().apply {
                 setDataSource(path)
+                setOnPreparedListener { mp ->
+                    mp.start()
+                    playing = true
+                }
                 setOnCompletionListener {
                     playing = false
                     release()
                     player = null
                 }
-                prepare()
-                start()
-            }.also { player = it; playing = true }
+                prepareAsync()
+            }.also { player = it }
         }
     }
 

@@ -55,15 +55,26 @@ class RecordingController(
     private var startedAt: Long = 0L
     private var wavFile: File? = null
     private val paused = AtomicBoolean(false)
+    private var pausedAtMs = 0L
+    private var pausedTotalMs = 0L
+
+    /** Wall-clock minus accumulated pause time — what the user perceives as duration. */
+    private fun activeElapsedMs(): Long {
+        val now = System.currentTimeMillis()
+        val inPause = if (paused.get()) now - pausedAtMs else 0L
+        return (now - startedAt - pausedTotalMs - inPause).coerceAtLeast(0L)
+    }
 
     fun pause() {
         if (_state.value.phase !is RecordingPhase.Recording) return
+        pausedAtMs = System.currentTimeMillis()
         paused.set(true)
         _state.update { it.copy(paused = true, status = "Paused") }
     }
 
     fun resume() {
         if (!_state.value.paused) return
+        pausedTotalMs += System.currentTimeMillis() - pausedAtMs
         paused.set(false)
         _state.update { it.copy(paused = false, status = "Listening — on-device") }
     }
@@ -329,7 +340,7 @@ class RecordingController(
         timerJob = scope.launch {
             while (isActive) {
                 delay(1_000)
-                val elapsed = System.currentTimeMillis() - startedAt
+                val elapsed = activeElapsedMs()
                 _state.update { current ->
                     val phase = current.phase
                     if (phase is RecordingPhase.Recording) {

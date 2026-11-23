@@ -309,6 +309,13 @@ private fun RecordControls(
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onTogglePause) { Text("Pause") }
         }
+        if (isRecording && state.paused) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TextButton(onClick = onTogglePause) { Text("Resume") }
+                TextButton(onClick = onStop) { Text("Stop & save") }
+            }
+        }
 
         Spacer(Modifier.height(6.dp))
         Text(

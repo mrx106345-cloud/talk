@@ -43,7 +43,9 @@ class AppContainer(context: Context) {
     suspend fun searchSessionIds(query: String): Set<String> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext emptySet()
-        database.sessions().idsMatchingTitle(q) + database.segments().matchingSessionIds(q)
+        // Escape LIKE wildcards so user input is matched literally (queries use ESCAPE '\').
+        val escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        database.sessions().idsMatchingTitle(escaped) + database.segments().matchingSessionIds(escaped)
     }.toSet()
 
     /** Deletes sessions (rows + audio) older than [maxAgeMs]. Returns count removed. */

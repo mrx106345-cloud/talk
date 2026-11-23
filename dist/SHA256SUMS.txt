@@ -2,3 +2,4 @@
 f464f7e0b44fd3a32e8db05f861a4351679988a1f66db1622a25100969705f74 *dist/MeetingNotes-1.1-odia-arm64.apk
 715df21334204b7398a8483a7674a0b7b37820b71a5f50da0bcf60b8418eeebc *dist/MeetingNotes-1.2-odia-arm64.apk
 dc6647bbc8a331eee83dff3f90910fce67de556ed166657574359729e0462c59 *dist/MeetingNotes-1.2-odia-arm64.apk
+1c772ce7f9f5a481bbedb9c00a4367302260cf3b97a2e7704c0a63e3fb539ae4 *dist/MeetingNotes-1.2-odia-arm64.apk

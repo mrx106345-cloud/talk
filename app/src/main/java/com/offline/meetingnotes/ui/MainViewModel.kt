@@ -1,0 +1,101 @@
+package com.offline.meetingnotes.ui
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.offline.meetingnotes.core.AppContainer
+import com.offline.meetingnotes.data.db.SegmentEntity
+import com.offline.meetingnotes.data.db.SessionEntity
+import com.offline.meetingnotes.data.db.SessionSummaryRow
+import com.offline.meetingnotes.data.db.SpeakerEntity
+import com.offline.meetingnotes.domain.model.RecordingUiState
+import com.offline.meetingnotes.service.RecordingService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class SessionDetail(
+    val session: SessionEntity,
+    val segments: List<SegmentEntity>,
+    val speakers: List<SpeakerEntity>,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainViewModel(private val container: AppContainer) : ViewModel() {
+
+    val recording: StateFlow<RecordingUiState> = container.recording.state
+
+    val sessions: StateFlow<List<SessionSummaryRow>> = container.database.sessions()
+        .observeSummaries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val openSessionId = MutableStateFlow<String?>(null)
+
+    val openSession: StateFlow<SessionDetail?> = openSessionId
+        .flatMapLatest { id ->
+            if (id == null) {
+                flowOf(null)
+            } else {
+                combine(
+                    container.database.sessions().observe(id),
+                    container.database.segments().observe(id),
+                    container.database.speakers().observe(id),
+                ) { session, segments, speakers ->
+                    session?.let { SessionDetail(it, segments, speakers) }
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages = _messages.asSharedFlow()
+
+    fun start(context: Context) {
+        RecordingService.start(context)
+    }
+
+    fun stop(context: Context) {
+        RecordingService.stop(context)
+    }
+
+    fun dismissError() = container.recording.dismissError()
+
+    fun open(id: String) {
+        openSessionId.value = id
+    }
+
+    fun close() {
+        openSessionId.value = null
+    }
+
+    fun renameSpeaker(speakerId: Int, label: String) {
+        val id = openSessionId.value ?: return
+        val trimmed = label.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            container.database.speakers().setLabel(id, speakerId, trimmed)
+        }
+    }
+
+    fun export() {
+        val detail = openSession.value ?: return
+        viewModelScope.launch {
+            runCatching {
+                val labels = detail.speakers.associate { it.speakerId to it.label }
+                container.exporter.export(detail.session, detail.segments, labels)
+            }.onSuccess { path ->
+                _messages.emit("Saved to $path")
+            }.onFailure { error ->
+                _messages.emit("Export failed: ${error.message}")
+            }
+        }
+    }
+}
